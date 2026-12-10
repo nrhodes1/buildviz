@@ -674,3 +674,43 @@ body.gantt-open .now {
 .now {
   transition: opacity 0.2s;
 }
+
+/* ── small screens ───────────────────────────────────────── */
+
+@media (max-width: 700px) {
+  .slots {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .slot {
+    width: 220px;
+    height: 132px;
+    border-radius: 22px;
+    gap: 8px;
+  }
+  .brand .sub,
+  .speed,
+  .section {
+    display: none;
+  }
+  .tools .seg button {
+    padding: 0 9px;
+  }
+  .date {
+    width: 64px;
+  }
+  .dock.expanded .date {
+    width: 64px;
+  }
+  .inspector {
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+  .now {
+    bottom: 92px;
+    max-width: 92vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}

@@ -1,3 +1,4 @@
+// usage: npx tsx scripts/dump-ifc.ts model.ifc elements.json
 import * as W from 'web-ifc';
 import { readFileSync, writeFileSync } from 'fs';
 import { extract } from '../src/model/extract';

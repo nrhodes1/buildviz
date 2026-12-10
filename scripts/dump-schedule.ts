@@ -1,3 +1,4 @@
+// usage: npx tsx scripts/dump-schedule.ts schedule.pdf schedule.json
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readFileSync, writeFileSync } from 'fs';
 import { parsePdf } from '../src/schedule/pdf';

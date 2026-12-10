@@ -1,9 +1,10 @@
 import { readFileSync } from 'fs';
 import { link, taskContext } from '../src/link/engine';
 import { expandCollapsed } from '../src/schedule/expand';
-const dir = '/tmp/claude-0/s/669381478415/scratchpad/';
-const m = JSON.parse(readFileSync(dir + 'elements.json', 'utf8'));
-const s0 = JSON.parse(readFileSync(dir + 'schedule.json', 'utf8'));
+// usage: npx tsx scripts/dump-links.ts elements.json schedule.json
+// (produce them with dump-ifc.ts and dump-schedule.ts)
+const m = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const s0 = JSON.parse(readFileSync(process.argv[3], 'utf8'));
 const s = expandCollapsed(s0);
 console.log('tasks', s0.tasks.length, '->', s.tasks.length, 'synthetic', s.tasks.filter((t: any) => t.synthetic).length);
 const t0 = Date.now();
