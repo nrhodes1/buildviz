@@ -1,0 +1,38 @@
+{
+  "name": "solar",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nrhodes1/solar.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/nrhodes1/solar/issues"
+  },
+  "homepage": "https://github.com/nrhodes1/solar#readme",
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "three": "^0.187.0",
+    "web-ifc": "^0.0.81",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}
