@@ -267,6 +267,7 @@ button {
 .date {
   width: 112px;
   flex: none;
+  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
   line-height: 1.15;
   padding-left: 4px;
 }
@@ -662,4 +663,14 @@ button {
 }
 .section.on .sec-bubble {
   display: block;
+}
+
+.dock.expanded .date {
+  width: 268px;
+}
+body.gantt-open .now {
+  opacity: 0;
+}
+.now {
+  transition: opacity 0.2s;
 }

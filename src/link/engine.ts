@@ -244,9 +244,21 @@ export function linkWithCtx(
   }
 
   let linkedCount = 0;
-  for (const s of stages) {
-    if (s.length) linkedCount++;
-    s.sort((a, b) => a.start - b.start);
+  for (const st of stages) {
+    if (!st.length) continue;
+    linkedCount++;
+    st.sort((a, b) => a.start - b.start);
+    // Follow-on trades colour the element for their whole duration; only the
+    // first appearance sweeps across the building.
+    const built = st.findIndex((g) => g.to === undefined || g.to === 1);
+    for (let k = 0; k < st.length; k++) {
+      const g = st[k];
+      if (k <= built || g.from !== undefined || g.remove) continue;
+      const t = schedule.tasks[g.task];
+      g.start = t.start;
+      g.end = Math.max(t.finish, t.start + 3_600_000);
+    }
+    st.sort((a, b) => a.start - b.start);
   }
   return { ctx, stages, taskElements, taskTrade, linkedCount };
 }

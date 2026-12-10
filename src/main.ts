@@ -133,6 +133,9 @@ const empty = h('div', { class: 'empty' }, h('div', {}, h('div', { class: 'slots
 
 ui.append(empty, brand, tools, menu, inspector, section.el, nowChips, timeline.el, toast, editBanner, tip);
 for (const el of [timeline.el, tools, section.el]) el.style.display = 'none';
+const insetObserver = new ResizeObserver(() => viewer.setInset(timeline.el.offsetHeight ? timeline.el.offsetHeight + 40 : 0));
+insetObserver.observe(timeline.el);
+(window as any).__ro = insetObserver;
 
 function fileInput(accept: string, fn: (f: File[]) => void) {
   const el = h('input', { type: 'file', accept, style: { display: 'none' } }) as HTMLInputElement;
@@ -405,6 +408,7 @@ function syncModeButtons() {
 function toggleGhost() {
   app.ghost = !app.ghost;
   ghostBtn.classList.toggle('on', app.ghost);
+  viewer.setGhost(app.ghost);
   paint();
 }
 
@@ -651,3 +655,6 @@ offerReopen();
 // expose for debugging / automation
 (window as any).__app = app;
 (window as any).__load = onFiles;
+(window as any).__selectTask = selectTask;
+(window as any).__viewer = viewer;
+(window as any).__cut = (y: number | null) => (section.set(y, true));

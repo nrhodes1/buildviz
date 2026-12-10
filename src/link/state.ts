@@ -92,7 +92,7 @@ export function computeState(out: Uint8Array, L: Linking, t: number, o: StateOpt
           rgb = TRADE_RGB.demo;
         } else if (g) {
           rgb = o.mode === 'compare' && o.delta ? deltaColor(o.delta[g.task]) : TRADE_RGB[g.trade];
-        } else if (o.mode === 'trade') rgb = mix(TRADE_RGB[first.trade], NEUTRAL, 0.45);
+        } else if (o.mode === 'trade') rgb = mix(TRADE_RGB[first.trade], NEUTRAL, 0.6);
         else if (o.mode === 'compare' && o.delta) rgb = deltaColor(o.delta[first.task]);
         else rgb = NEUTRAL;
         a = 2 + Math.round(253 * Math.max(0.004, prog));

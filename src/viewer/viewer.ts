@@ -87,13 +87,14 @@ export class Viewer {
   private fly: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t0: number; dur: number } | null = null;
   bounds = new THREE.Box3(new THREE.Vector3(-10, 0, -10), new THREE.Vector3(10, 10, 10));
   private elementCount = 0;
+  private ro: ResizeObserver;
   private boxes: Float32Array = new Float32Array(0);
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene.background = new THREE.Color('#f4f4f2');
 
@@ -125,8 +126,8 @@ export class Viewer {
     this.scene.add(this.ground);
     this.scene.add(this.group);
 
-    const ro = new ResizeObserver(() => this.resize());
-    ro.observe(canvas);
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas);
     this.resize();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -139,13 +140,31 @@ export class Viewer {
     this.needsRender = true;
   }
 
+  private inset = 0;
+
+  /** Keep the model centred in the area above bottom UI of `px` height. */
+  setInset(px: number) {
+    if (Math.abs(px - this.inset) < 1) return;
+    this.inset = px;
+    this.applyInset();
+  }
+
+  private applyInset() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    const d = Math.min(this.inset, h * 0.6);
+    if (d > 0) this.camera.setViewOffset(w, h + d, 0, d, w, h);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+    this.invalidate();
+  }
+
   private resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.invalidate();
+    this.applyInset();
   }
 
   private tick() {
@@ -222,6 +241,8 @@ export class Viewer {
       const gm = new THREE.Mesh(g, ghost);
       gm.frustumCulled = false;
       gm.renderOrder = 3;
+      gm.userData.ghost = true;
+      gm.visible = this.ghostOn;
       this.group.add(gm);
       const pm = new THREE.Mesh(g, pick);
       pm.frustumCulled = false;
@@ -256,6 +277,13 @@ export class Viewer {
     this.pickScene.clear();
     this.stateTex?.dispose();
     this.boxTex?.dispose();
+  }
+
+  private ghostOn = true;
+  setGhost(on: boolean) {
+    this.ghostOn = on;
+    for (const m of this.group.children) if (m.userData.ghost) m.visible = on;
+    this.invalidate();
   }
 
   /** Horizontal section: hide everything above world height y (null = off). */
@@ -341,8 +369,8 @@ export class Viewer {
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
     const w = rect.width, h = rect.height;
-    const dpr = 1;
-    this.camera.setViewOffset(w * dpr, h * dpr, x * dpr, y * dpr, 1, 1);
+    const d = Math.min(this.inset, h * 0.6);
+    this.camera.setViewOffset(w, h + d, x, y + d, 1, 1);
     const prevBg = this.pickScene.background;
     this.pickScene.background = new THREE.Color(0, 0, 0);
     this.renderer.setRenderTarget(this.pickTarget);
@@ -350,7 +378,7 @@ export class Viewer {
     const px = new Uint8Array(4);
     this.renderer.readRenderTargetPixels(this.pickTarget, 0, 0, 1, 1, px);
     this.renderer.setRenderTarget(null);
-    this.camera.clearViewOffset();
+    this.applyInset();
     this.pickScene.background = prevBg;
     this.invalidate();
     const id = px[0] + px[1] * 256 + px[2] * 65536;

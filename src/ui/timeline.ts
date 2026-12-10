@@ -13,7 +13,6 @@ export interface TimelineEvents {
 }
 
 const ROW = 26;
-const NAME_W = 320;
 
 /** Scrubber + collapsible Gantt, both canvas-drawn. */
 export class Timeline {
@@ -37,6 +36,7 @@ export class Timeline {
   private hover = -1;
   private open = false;
   private baseline: Map<number, Task> | null = null;
+  private ro: ResizeObserver;
 
   constructor(private ev: TimelineEvents) {
     this.playBtn = h('button', { class: 'play', html: ICON.play, title: 'Play (space)', onclick: () => ev.play() });
@@ -109,10 +109,11 @@ export class Timeline {
       if (ti >= 0) ev.focus(ti);
     });
 
-    new ResizeObserver(() => {
+    this.ro = new ResizeObserver(() => {
       this.drawTrack();
       this.drawGantt();
-    }).observe(this.el);
+    });
+    this.ro.observe(this.el);
   }
 
   private rowAt(e: MouseEvent) {
@@ -124,7 +125,27 @@ export class Timeline {
     this.open = force ?? !this.open;
     this.el.classList.toggle('expanded', this.open);
     document.body.classList.toggle('gantt-open', this.open);
-    setTimeout(() => this.drawGantt(), 320);
+    if (this.open && this.selected < 0) this.revealNow();
+    // track width changes with the layout; redraw through the transition
+    const t0 = performance.now();
+    const step = () => {
+      this.drawTrack();
+      this.drawGantt();
+      if (performance.now() - t0 < 360) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** Scroll the gantt to the first linked task in progress at the playhead. */
+  private revealNow() {
+    if (!this.s || !this.L) return;
+    const hit = this.s.tasks.find((t) => !t.children.length && this.L!.taskElements[t.i].length && t.start <= this.t && this.t < t.finish)
+      ?? this.s.tasks.find((t) => !t.children.length && this.L!.taskElements[t.i].length && t.start >= this.t);
+    if (!hit) return;
+    for (let p = hit.parent; p >= 0; p = this.s.tasks[p].parent) this.expanded.add(p);
+    this.rebuildRows();
+    const k = this.rows.indexOf(hit.i);
+    this.scroll = Math.max(0, k * ROW - 60);
   }
 
   get isOpen() {
@@ -316,7 +337,10 @@ export class Timeline {
     const { g, w, h: hgt } = this.prep(this.gcv);
     if (!w || !hgt) return;
     const s = this.s, L = this.L;
-    const x0 = NAME_W, bw = w - NAME_W - 16;
+    // bars share the scrubber's time axis exactly
+    const tr = this.track.getBoundingClientRect(), gr = this.gcv.getBoundingClientRect();
+    const x0 = tr.left - gr.left, bw = tr.width;
+    const NAME_W = x0 - 8;
     const first = Math.max(0, Math.floor((this.scroll - 4) / ROW));
     const last = Math.min(this.rows.length, Math.ceil((this.scroll + hgt) / ROW) + 1);
     // month grid
