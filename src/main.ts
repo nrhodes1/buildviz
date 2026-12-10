@@ -271,7 +271,7 @@ function relink(resetTime = false) {
   }
   if (!isFinite(a)) (a = s.start), (b = s.finish);
   const pad = Math.max(14 * DAY, (b - a) * 0.03);
-  app.domain = [a - pad, Math.max(b, s.finish) + pad * 0.5];
+  app.domain = [a - pad, b + pad * 0.5];
   computeDelta();
   timeline.setData(s, app.L, app.domain, app.baselineMap);
   if (resetTime || app.t < app.domain[0] || app.t > app.domain[1]) app.t = app.domain[0] + pad * 0.5;

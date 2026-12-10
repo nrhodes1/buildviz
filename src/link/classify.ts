@@ -268,6 +268,9 @@ export function classifyElements(elements: ElementInfo[], storeys: StoreyInfo[])
     prints.set(b, [q(s.x, 0.01) - 1, q(s.z, 0.01) - 1, q(s.x, 0.99) + 1, q(s.z, 0.99) + 1]);
   }
   const inside = (p: number[], x: number, z: number) => x >= p[0] && x <= p[2] && z >= p[1] && z <= p[3];
+  // a model of a single building: strays on other buildings' levels belong to it
+  const housing = [...prints.keys()].filter((b) => b && b !== 'G');
+  const only = housing.length === 1 ? housing[0] : null;
 
   return elements.map((e, i) => {
     const kind = kinds[i];
@@ -282,6 +285,7 @@ export function classifyElements(elements: ElementInfo[], storeys: StoreyInfo[])
           break;
         }
       }
+      if (only && building && building !== 'G' && !prints.has(building)) building = only;
     }
     let level = sp.level;
     const bs = byBuilding.get(building);
