@@ -129,7 +129,19 @@ const editBanner = h(
 const slotModel = slot('Model', 'IFC', ICON.cube, '#2fb1a6', () => pickModel.click());
 const slotSchedule = slot('Schedule', 'PDF · XLSX · CSV', ICON.calendar, '#f2a23a', () => pickSchedule.click());
 const reopenWrap = h('div', { class: 'reopen' });
-const empty = h('div', { class: 'empty' }, h('div', {}, h('div', { class: 'slots' }, slotModel.el, h('span', { class: 'plus' }, '+'), slotSchedule.el), reopenWrap));
+const demoWrap = h('div', { class: 'reopen demo' });
+// offer the demo only where its files are deployed (demo/demo.json lists them)
+const demoBase = `${import.meta.env.BASE_URL}demo/`;
+let demo: { model: string[]; schedule: string } | null = null;
+fetch(demoBase + 'demo.json')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    if (!d?.model?.length) return;
+    demo = d;
+    demoWrap.append(h('button', { onclick: () => loadDemo() }, 'Try the demo'));
+  })
+  .catch(() => {});
+const empty = h('div', { class: 'empty' }, h('div', {}, h('div', { class: 'slots' }, slotModel.el, h('span', { class: 'plus' }, '+'), slotSchedule.el), reopenWrap, demoWrap));
 
 ui.append(empty, brand, tools, menu, inspector, section.el, nowChips, timeline.el, toast, editBanner, tip);
 for (const el of [timeline.el, tools, section.el]) el.style.display = 'none';
@@ -191,6 +203,62 @@ async function onFiles(files: File[]) {
   if (!models.length && !scheds.length && !json) return say('Use an .ifc model or a PDF / Excel / CSV schedule', true);
   await Promise.all([models[0] && loadModelFile(models[0]), scheds[0] && loadScheduleFile(scheds[0])]);
   if (json) importLinks(json);
+}
+
+// bundled demo: Willow Park building A + the contractor's schedule.
+// The IFC ships as zip parts (deflated halves of the file), joined here.
+async function loadDemo() {
+  if (!demo) return;
+  const url = (u: string) => new URL(u, new URL(demoBase, location.href)).href;
+  slotModel.reset('Downloading…');
+  slotSchedule.reset('Downloading…');
+  try {
+    const pdf = fetch(url(demo.schedule)).then((r) => r.blob());
+    const got = demo.model.map(() => 0);
+    const sizes = demo.model.map(() => 18e6);
+    const parts = await Promise.all(
+      demo.model.map(async (u, i) => {
+        const r = await fetch(url(u));
+        if (!r.ok || !r.body) throw new Error(`missing ${u}`);
+        sizes[i] = Number(r.headers.get('content-length')) || sizes[i];
+        const chunks: Uint8Array[] = [];
+        const rd = r.body.getReader();
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          chunks.push(value);
+          got[i] += value.length;
+          slotModel.progress((0.4 * got.reduce((a, b) => a + b, 0)) / sizes.reduce((a, b) => a + b, 0));
+        }
+        return unzipFirst(new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()));
+      }),
+    );
+    const ifc = new Blob(await Promise.all(parts));
+    await Promise.all([
+      loadModelFile(new File([ifc], 'Willow Park · Building A.ifc')),
+      loadScheduleFile(new File([await pdf], 'Willow Park schedule.pdf', { type: 'application/pdf' })),
+    ]);
+  } catch (e: any) {
+    slotModel.reset();
+    slotSchedule.reset();
+    say(`Couldn’t load demo — ${e.message ?? e}`, true);
+  }
+}
+
+/** First entry of a zip (stored or deflated), using the central directory for sizes. */
+async function unzipFirst(z: Uint8Array): Promise<Blob> {
+  const v = new DataView(z.buffer, z.byteOffset, z.byteLength);
+  let e = z.length - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip');
+  const cd = v.getUint32(e + 16, true);
+  const method = v.getUint16(cd + 10, true);
+  const size = v.getUint32(cd + 20, true);
+  const local = v.getUint32(cd + 42, true);
+  const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+  const data = new Blob([z.subarray(start, start + size) as BlobPart]);
+  if (method === 0) return data;
+  return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
 }
 
 async function loadModelFile(f: File) {

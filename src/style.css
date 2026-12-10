@@ -714,3 +714,9 @@ body.gantt-open .now {
     justify-content: center;
   }
 }
+.reopen:not(:empty) + .demo {
+  margin-top: 2px;
+}
+.demo button {
+  color: var(--ink-3);
+}
