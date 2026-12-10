@@ -89,9 +89,10 @@ const modeBtns: Record<ColorMode, HTMLButtonElement> = {
   compare: h('button', { title: 'Ahead / behind — needs a baseline or actual dates', onclick: () => setMode('compare') }, 'Δ'),
 };
 const ghostBtn = h('button', { class: 'icon-btn on', html: ICON.ghost, title: 'Show upcoming work (G)', onclick: () => toggleGhost() });
+const sliceBtn = h('button', { class: 'icon-btn', html: ICON.slice, title: 'Section (C)', onclick: () => toggleSection() });
 const homeBtn = h('button', { class: 'icon-btn', html: ICON.home, title: 'Reset view (H)', onclick: () => viewer.home() });
 const moreBtn = h('button', { class: 'icon-btn', html: ICON.more, title: 'More', onclick: (e: Event) => (e.stopPropagation(), menu.classList.toggle('open')) });
-const tools = h('div', { class: 'tools surface' }, h('div', { class: 'seg' }, modeBtns.status, modeBtns.trade, modeBtns.compare), ghostBtn, homeBtn, moreBtn);
+const tools = h('div', { class: 'tools surface' }, h('div', { class: 'seg' }, modeBtns.status, modeBtns.trade, modeBtns.compare), ghostBtn, sliceBtn, homeBtn, moreBtn);
 
 const pickModel = fileInput('.ifc', (f) => onFiles(f));
 const pickSchedule = fileInput('.pdf,.csv,.xlsx,.xls,.tsv', (f) => onFiles(f));
@@ -113,7 +114,10 @@ const menu = h(
 document.addEventListener('click', () => menu.classList.remove('open'));
 menu.addEventListener('click', (e) => e.stopPropagation());
 
-const section = new Section((y) => viewer.setCut(y));
+const section = new Section((y) => {
+  viewer.setCut(y);
+  if (y === null) showSection(false);
+});
 const nowChips = h('div', { class: 'now' });
 const inspector = h('div', { class: 'inspector surface' });
 const toast = h('div', { class: 'toast surface' });
@@ -323,7 +327,8 @@ function ready() {
   app.overrides = loadOverrides(app.model.name, app.schedule.name);
   relink(true);
   empty.classList.add('gone');
-  for (const el of [timeline.el, tools, section.el]) el.style.display = '';
+  for (const el of [timeline.el, tools]) el.style.display = '';
+  document.body.classList.add('loaded');
   saveProject();
 }
 
@@ -384,22 +389,24 @@ function setupSection(m: ModelData) {
   const levels = (lv.get(main) ?? []).map((l) => ({ label: levelLabel(l.level) || '', elev: l.elev }));
   section.setRange(viewer.bounds.min.y, viewer.bounds.max.y, levels);
   viewer.setCut(null);
+  showSection(false);
 }
 
 async function saveProject() {
   if (!app.model || !app.schedule) return;
-  await put('project', { model: app.model, schedule: app.schedule, baseline: app.baseline });
-  await put('project-meta', { model: app.model.name, schedule: app.schedule.name, at: Date.now() });
+  await put('project', null); // drop the pre-v2 cache
+  await put('project-v2', { model: app.model, schedule: app.schedule, baseline: app.baseline });
+  await put('project-meta-v2', { model: app.model.name, schedule: app.schedule.name, at: Date.now() });
 }
 
 async function offerReopen() {
-  const meta = await get<{ model: string; schedule: string }>('project-meta');
+  const meta = await get<{ model: string; schedule: string }>('project-meta-v2');
   if (!meta) return;
   reopenWrap.append(
     h('button', {
       onclick: async () => {
         reopenWrap.innerHTML = '';
-        const p = await get<{ model: ModelData; schedule: Schedule; baseline: Schedule | null }>('project');
+        const p = await get<{ model: ModelData; schedule: Schedule; baseline: Schedule | null }>('project-v2');
         if (!p) return;
         app.model = p.model;
         app.schedule = p.schedule;
@@ -471,6 +478,17 @@ function setMode(m: ColorMode) {
 
 function syncModeButtons() {
   for (const [k, b] of Object.entries(modeBtns)) b.classList.toggle('on', k === app.mode);
+}
+
+function showSection(on: boolean) {
+  sliceBtn.classList.toggle('on', on);
+  section.el.style.display = on ? '' : 'none';
+}
+
+function toggleSection() {
+  const on = section.cut === null;
+  showSection(on);
+  section.set(on ? section.defaultCut() : null, true);
 }
 
 function toggleGhost() {
@@ -716,6 +734,7 @@ window.addEventListener('keydown', (e) => {
     else selectElement(-1);
   } else if (e.key === 'g' || e.key === 'G') toggleGhost();
   else if (e.key === 'h' || e.key === 'H') viewer.home();
+  else if (e.key === 'c' || e.key === 'C') toggleSection();
   else if (e.key === 's' || e.key === 'S') timeline.toggle();
 });
 

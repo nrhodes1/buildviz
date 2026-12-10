@@ -13,6 +13,7 @@ export interface TimelineEvents {
 }
 
 const ROW = 26;
+const ROW_NARROW = 40;
 
 /** Scrubber + collapsible Gantt, both canvas-drawn. */
 export class Timeline {
@@ -78,10 +79,45 @@ export class Timeline {
     // gantt interactions
     this.gcv.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.scroll = Math.max(0, Math.min(this.scroll + e.deltaY, Math.max(0, this.rows.length * ROW - this.gcv.clientHeight + 8)));
-      this.drawGantt();
+      this.scrollTo(this.scroll + e.deltaY);
     }, { passive: false });
+    // drag to scroll (touch and mouse), with a little momentum
+    let drag: { y: number; s: number; v: number; t: number; moved: boolean } | null = null;
+    let glide = 0;
+    this.gcv.addEventListener('pointerdown', (e) => {
+      cancelAnimationFrame(glide);
+      drag = { y: e.clientY, s: this.scroll, v: 0, t: performance.now(), moved: false };
+    });
     this.gcv.addEventListener('pointermove', (e) => {
+      if (!drag || !(e.buttons & 1) && e.pointerType === 'mouse') return;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dy) > 6) {
+        drag.moved = true;
+        this.gcv.setPointerCapture(e.pointerId);
+      }
+      if (!drag.moved) return;
+      const now = performance.now(), prev = this.scroll;
+      this.scrollTo(drag.s - dy);
+      drag.v = 0.8 * drag.v + 0.2 * ((this.scroll - prev) / Math.max(1, now - drag.t)) * 16;
+      drag.t = now;
+    });
+    const release = () => {
+      if (!drag) return;
+      let v = drag.moved ? drag.v : 0;
+      this.suppressClick = drag.moved;
+      drag = null;
+      const step = () => {
+        if (Math.abs(v) < 0.3) return;
+        this.scrollTo(this.scroll + v);
+        v *= 0.94;
+        glide = requestAnimationFrame(step);
+      };
+      step();
+    };
+    this.gcv.addEventListener('pointerup', release);
+    this.gcv.addEventListener('pointercancel', release);
+    this.gcv.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
       const r = this.rowAt(e);
       if (r !== this.hover) {
         this.hover = r;
@@ -93,6 +129,7 @@ export class Timeline {
       this.drawGantt();
     });
     this.gcv.addEventListener('click', (e) => {
+      if (this.suppressClick) return void (this.suppressClick = false);
       const ti = this.rowAt(e);
       if (ti < 0 || !this.s) return;
       const t = this.s.tasks[ti];
@@ -116,8 +153,19 @@ export class Timeline {
     this.ro.observe(this.el);
   }
 
+  private suppressClick = false;
+  private row = ROW;
+
+  private scrollTo(y: number) {
+    const max = Math.max(0, this.rows.length * this.row - this.gcv.clientHeight + 8);
+    const v = Math.max(0, Math.min(y, max));
+    if (v === this.scroll) return;
+    this.scroll = v;
+    this.drawGantt();
+  }
+
   private rowAt(e: MouseEvent) {
-    const k = Math.floor((e.offsetY + this.scroll - 4) / ROW);
+    const k = Math.floor((e.offsetY + this.scroll - 4) / this.row);
     return k >= 0 && k < this.rows.length ? this.rows[k] : -1;
   }
 
@@ -145,7 +193,7 @@ export class Timeline {
     for (let p = hit.parent; p >= 0; p = this.s.tasks[p].parent) this.expanded.add(p);
     this.rebuildRows();
     const k = this.rows.indexOf(hit.i);
-    this.scroll = Math.max(0, k * ROW - 60);
+    this.scroll = Math.max(0, k * this.row - 60);
   }
 
   get isOpen() {
@@ -231,7 +279,7 @@ export class Timeline {
       this.rebuildRows();
       const k = this.rows.indexOf(task);
       const hgt = this.gcv.clientHeight || 300;
-      if (k >= 0 && (k * ROW < this.scroll || k * ROW > this.scroll + hgt - ROW * 2)) this.scroll = Math.max(0, k * ROW - hgt / 3);
+      if (k >= 0 && (k * this.row < this.scroll || k * this.row > this.scroll + hgt - this.row * 2)) this.scroll = Math.max(0, k * this.row - hgt / 3);
     }
     this.drawGantt();
   }
@@ -332,6 +380,37 @@ export class Timeline {
     g.fill();
   }
 
+  private drawName(g: CanvasRenderingContext2D, ti: number, cy: number, NAME_W: number, full: boolean) {
+    const t = this.s!.tasks[ti];
+    const linked = this.L!.taskElements[ti].length;
+    const ix = 14 + t.depth * 14;
+    if (t.children.length) {
+      g.save();
+      g.translate(ix + 4, cy);
+      if (!this.expanded.has(ti)) g.rotate(-Math.PI / 2);
+      g.strokeStyle = '#a1a1a6';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(-3.5, -1.5);
+      g.lineTo(0, 2);
+      g.lineTo(3.5, -1.5);
+      g.stroke();
+      g.restore();
+    }
+    const nx = ix + 14;
+    g.font = `${t.children.length ? 600 : 400} 12.5px Inter, system-ui, sans-serif`;
+    g.fillStyle = t.synthetic ? '#a1a1a6' : linked || t.children.length ? '#1c1c1e' : '#8e8e93';
+    const label = ellipsize(g, t.name, NAME_W - nx - (full ? 12 : 34));
+    g.fillText(label, nx, cy);
+    if (linked && !full) {
+      g.font = '500 11px Inter, system-ui, sans-serif';
+      g.fillStyle = '#a1a1a6';
+      g.textAlign = 'right';
+      g.fillText(String(linked), NAME_W - 10, cy);
+      g.textAlign = 'left';
+    }
+  }
+
   private drawGantt() {
     if (!this.open || !this.s || !this.L) return;
     const { g, w, h: hgt } = this.prep(this.gcv);
@@ -341,8 +420,15 @@ export class Timeline {
     const tr = this.track.getBoundingClientRect(), gr = this.gcv.getBoundingClientRect();
     const x0 = tr.left - gr.left, bw = tr.width;
     const NAME_W = x0 - 8;
-    const first = Math.max(0, Math.floor((this.scroll - 4) / ROW));
-    const last = Math.min(this.rows.length, Math.ceil((this.scroll + hgt) / ROW) + 1);
+    // on narrow screens each row stacks its name over its bar
+    const narrow = NAME_W < 170;
+    const rowH = narrow ? ROW_NARROW : ROW;
+    if (rowH !== this.row) {
+      this.scroll = (this.scroll * rowH) / this.row;
+      this.row = rowH;
+    }
+    const first = Math.max(0, Math.floor((this.scroll - 4) / this.row));
+    const last = Math.min(this.rows.length, Math.ceil((this.scroll + hgt) / this.row) + 1);
     // month grid
     let m = Date.UTC(new Date(this.domain[0]).getUTCFullYear(), new Date(this.domain[0]).getUTCMonth(), 1);
     while (m <= this.domain[1]) {
@@ -358,43 +444,18 @@ export class Timeline {
     for (let k = first; k < last; k++) {
       const ti = this.rows[k];
       const t = s.tasks[ti];
-      const y = 4 + k * ROW - this.scroll;
-      const cy = y + ROW / 2;
+      const y = 4 + k * this.row - this.scroll;
+      const cy = narrow ? y + 29 : y + this.row / 2;
       const linked = L.taskElements[ti].length;
       const trade = L.taskTrade[ti];
       if (ti === this.selected) {
         g.fillStyle = 'rgba(59,91,219,0.09)';
-        g.fillRect(0, y, w, ROW);
+        g.fillRect(0, y, w, this.row);
       } else if (ti === this.hover) {
         g.fillStyle = 'rgba(0,0,0,0.03)';
-        g.fillRect(0, y, w, ROW);
+        g.fillRect(0, y, w, this.row);
       }
-      // name
-      const ix = 14 + t.depth * 14;
-      if (t.children.length) {
-        g.save();
-        g.translate(ix + 4, cy);
-        if (!this.expanded.has(ti)) g.rotate(-Math.PI / 2);
-        g.strokeStyle = '#a1a1a6';
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(-3.5, -1.5);
-        g.lineTo(0, 2);
-        g.lineTo(3.5, -1.5);
-        g.stroke();
-        g.restore();
-      }
-      const nx = ix + 14;
-      g.font = `${t.children.length ? 600 : 400} 12.5px Inter, system-ui, sans-serif`;
-      g.fillStyle = t.synthetic ? '#a1a1a6' : linked || t.children.length ? '#1c1c1e' : '#8e8e93';
-      g.fillText(ellipsize(g, t.name, NAME_W - nx - 34), nx, cy);
-      if (linked) {
-        g.font = '500 11px Inter, system-ui, sans-serif';
-        g.fillStyle = '#a1a1a6';
-        g.textAlign = 'right';
-        g.fillText(String(linked), NAME_W - 10, cy);
-        g.textAlign = 'left';
-      }
+      if (!narrow) this.drawName(g, ti, cy, NAME_W, false);
       // bar
       const xa = this.x(t.start, x0, bw), xb = this.x(t.finish, x0, bw);
       if (xb < x0 - 2 && !t.milestone) continue;
@@ -423,6 +484,8 @@ export class Timeline {
         roundRect(g, a, cy - 5, Math.max(3, xb - a), 10, 3);
       }
     }
+    if (narrow)
+      for (let k = first; k < last; k++) this.drawName(g, this.rows[k], 4 + k * this.row - this.scroll + 13, w, true);
     // playhead
     const px = Math.round(this.x(this.t, x0, bw));
     if (px >= x0) {
@@ -432,6 +495,14 @@ export class Timeline {
     // name column edge
     g.fillStyle = 'rgba(0,0,0,0.06)';
     g.fillRect(NAME_W - 1, 0, 1, hgt);
+    // scroll indicator
+    const total = this.rows.length * this.row + 8;
+    if (total > hgt) {
+      const th = Math.max(24, (hgt * hgt) / total);
+      const ty = ((hgt - th) * this.scroll) / (total - hgt);
+      g.fillStyle = 'rgba(0,0,0,0.16)';
+      roundRect(g, w - 5, ty + 2, 3, th - 4, 1.5);
+    }
   }
 }
 

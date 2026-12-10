@@ -357,9 +357,9 @@ function lengthUnitScale(api: Api, m: number, ids: (t: number) => number[]): num
 }
 
 /** Accumulates world-space triangles into large typed arrays, split at ~4M vertices. */
-class BatchBuilder {
+export class BatchBuilder {
   private pos: Float32Array = new Float32Array(1 << 20);
-  private el: Float32Array = new Float32Array(1 << 18);
+  private el: Float32Array = new Float32Array((1 << 20) / 3);
   private ind: Uint32Array = new Uint32Array(1 << 20);
   private nv = 0;
   private ni = 0;
@@ -369,11 +369,8 @@ class BatchBuilder {
   add(pos: Float32Array, idx: Uint32Array, element: number, box: number[]) {
     const n = pos.length / 3;
     if (this.nv + n > 4_000_000) this.flush();
-    if ((this.nv + n) * 3 > this.pos.length) {
-      const cap = Math.max((this.nv + n) * 3, this.pos.length * 2);
-      this.pos = grow(this.pos, cap);
-      this.el = grow(this.el, cap / 3);
-    }
+    if ((this.nv + n) * 3 > this.pos.length) this.pos = grow(this.pos, Math.max((this.nv + n) * 3, this.pos.length * 2));
+    if (this.nv + n > this.el.length) this.el = grow(this.el, Math.max(this.nv + n, this.el.length * 2));
     if (this.ni + idx.length > this.ind.length) this.ind = grow(this.ind, Math.max(this.ni + idx.length, this.ind.length * 2));
     this.pos.set(pos, this.nv * 3);
     this.el.fill(element, this.nv, this.nv + n);

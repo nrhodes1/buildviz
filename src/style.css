@@ -310,6 +310,7 @@ button {
 }
 
 .gantt {
+  touch-action: none;
   height: 0;
   position: relative;
   border-top: 1px solid transparent;
@@ -690,8 +691,11 @@ body.gantt-open .now {
   }
   .brand .sub,
   .speed,
-  .section {
+  body.loaded .brand .title {
     display: none;
+  }
+  .section {
+    right: 14px;
   }
   .tools .seg button {
     padding: 0 9px;

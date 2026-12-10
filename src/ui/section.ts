@@ -72,6 +72,13 @@ export class Section {
     if (emit) this.onChange(y);
   }
 
+  /** a cut just above a middle floor: a good first look inside */
+  defaultCut() {
+    const ls = this.levels.filter((l) => l.elev > this.min + 0.5 && l.elev < this.max - 2);
+    if (!ls.length) return (this.min + this.max) / 2;
+    return ls[Math.floor((ls.length - 1) / 2)].elev + 1.3;
+  }
+
   get cut() {
     return this.value;
   }

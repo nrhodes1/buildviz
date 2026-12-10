@@ -14,8 +14,9 @@ Everything runs in the browser. Files never leave your machine.
 | Play / pause | <kbd>Space</kbd> or ▶ |
 | Step a day / week | <kbd>←</kbd> <kbd>→</kbd>, with <kbd>Shift</kbd> for a week |
 | Scrub | drag the timeline |
+| Scroll the Gantt | drag or wheel |
 | Schedule (Gantt) | chevron at the right of the timeline, or <kbd>S</kbd> |
-| Slice floors | slider at the right edge (double-click to reset) |
+| Section | layers button or <kbd>C</kbd>, then drag the slider at the right edge |
 | Upcoming work as ghost | eye button or <kbd>G</kbd> |
 | Reset view | house button or <kbd>H</kbd> |
 | Select | click an element or a task; <kbd>Esc</kbd> clears |
