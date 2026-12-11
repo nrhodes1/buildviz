@@ -1,5 +1,5 @@
 {
-  "name": "build",
+  "name": "buildviz",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -12,15 +12,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nrhodes1/build.git"
+    "url": "git+https://github.com/nrhodes1/buildviz.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/nrhodes1/build/issues"
+    "url": "https://github.com/nrhodes1/buildviz/issues"
   },
-  "homepage": "https://nrhodes1.github.io/build/",
+  "homepage": "https://nrhodes1.github.io/buildviz/",
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
     "three": "^0.187.0",
