@@ -142,7 +142,7 @@ fetch(demoBase + 'demo.json')
   .then((d) => {
     if (!d?.model?.length) return;
     demo = d;
-    demoWrap.append(h('button', { onclick: () => loadDemo() }, 'Try the demo'));
+    demoWrap.append(demoGate());
   })
   .catch(() => {});
 const empty = h('div', { class: 'empty' }, h('div', {}, h('div', { class: 'slots' }, slotModel.el, h('span', { class: 'plus' }, '+'), slotSchedule.el), reopenWrap, demoWrap));
@@ -207,6 +207,43 @@ async function onFiles(files: File[]) {
   if (!models.length && !scheds.length && !json) return say('Use an .ifc model or a PDF / Excel / CSV schedule', true);
   await Promise.all([models[0] && loadModelFile(models[0]), scheds[0] && loadScheduleFile(scheds[0])]);
   if (json) importLinks(json);
+}
+
+// The demo asks for a password first. This only gates the button: the files
+// themselves are served publicly. SHA-256 of the password:
+const DEMO_KEY = '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5';
+
+function demoGate() {
+  const input = h('input', { type: 'password', placeholder: 'Password', class: 'demo-pass', autocomplete: 'off' }) as HTMLInputElement;
+  const form = h('form', { class: 'demo-form' }, input);
+  const btn = h('button', { type: 'button' }, 'Try the demo');
+  const wrap = h('div', {}, btn);
+  btn.addEventListener('click', () => {
+    wrap.replaceChildren(form);
+    input.focus();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      input.value = '';
+      wrap.replaceChildren(btn);
+    }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input.value));
+    const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (hex === DEMO_KEY) {
+      wrap.replaceChildren(btn);
+      input.value = '';
+      loadDemo();
+    } else {
+      input.value = '';
+      form.classList.remove('wrong');
+      void form.offsetWidth;
+      form.classList.add('wrong');
+    }
+  });
+  return wrap;
 }
 
 // bundled demo: Willow Park building A + the contractor's schedule.

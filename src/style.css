@@ -724,3 +724,30 @@ body.gantt-open .now {
 .demo button {
   color: var(--ink-3);
 }
+.demo-form {
+  display: inline-block;
+}
+.demo-pass {
+  width: 168px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: center;
+  outline: none;
+}
+.demo-pass:focus {
+  box-shadow: 0 0 0 2px var(--ink), var(--shadow);
+}
+.demo-form.wrong {
+  animation: shake 0.32s;
+}
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
