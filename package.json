@@ -1,5 +1,5 @@
 {
-  "name": "solar",
+  "name": "build",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -12,15 +12,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nrhodes1/solar.git"
+    "url": "git+https://github.com/nrhodes1/build.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/nrhodes1/solar/issues"
+    "url": "https://github.com/nrhodes1/build/issues"
   },
-  "homepage": "https://github.com/nrhodes1/solar#readme",
+  "homepage": "https://nrhodes1.github.io/build/",
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
     "three": "^0.187.0",
